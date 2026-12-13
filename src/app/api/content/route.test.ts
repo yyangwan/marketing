@@ -34,7 +34,10 @@ describe("/api/content", () => {
           id: "c1",
           title: "Content 1",
           type: "post",
-          platformContents: [{ platform: "wechat" }],
+          platformContents: [
+            { id: "v1", platform: "wechat", status: "published" },
+            { id: "v2", platform: "zhihu", status: "draft" },
+          ],
           status: "draft",
           createdAt: new Date("2025-01-01T10:00:00Z"),
           project: { name: "Project 1" },
@@ -56,13 +59,13 @@ describe("/api/content", () => {
         id: "c1",
         title: "Content 1",
         platform: "wechat",
+        platformContents: mockContent[0].platformContents,
       });
       expect(prisma.contentPiece.findMany).toHaveBeenCalledWith({
         where: { workspaceId: "ws1" },
         include: {
           platformContents: {
-            select: { platform: true },
-            take: 1,
+            select: { id: true, platform: true, status: true },
           },
           schedules: {
             orderBy: { scheduledAt: "desc" },
@@ -71,6 +74,19 @@ describe("/api/content", () => {
         },
         orderBy: { createdAt: "desc" },
       });
+    });
+
+    it("restricts the content list to the authenticated project even for a different query", async () => {
+      vi.mocked(auth).mockResolvedValue({ user: { id: "user1" } } as never);
+      vi.mocked(getCurrentWorkspace).mockReturnValue({ workspaceId: "ws1", projectId: "p1", role: "member" });
+      vi.mocked(prisma.contentPiece.findMany).mockResolvedValue([]);
+      const response = await GET({
+        nextUrl: new URL("http://localhost:3000/api/content?projectId=p2"),
+      } as any);
+      expect(response.status).toBe(200);
+      expect(prisma.contentPiece.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { workspaceId: "ws1", projectId: "p1" } })
+      );
     });
 
     it("should filter by unscheduled=true", async () => {
@@ -90,8 +106,7 @@ describe("/api/content", () => {
         },
         include: {
           platformContents: {
-            select: { platform: true },
-            take: 1,
+            select: { id: true, platform: true, status: true },
           },
         },
         orderBy: { createdAt: "desc" },
@@ -115,8 +130,7 @@ describe("/api/content", () => {
         },
         include: {
           platformContents: {
-            select: { platform: true },
-            take: 1,
+            select: { id: true, platform: true, status: true },
           },
           schedules: {
             orderBy: { scheduledAt: "desc" },

@@ -24,7 +24,7 @@ export async function GET(
     include: { platformContents: true },
   });
 
-  if (!piece || piece.workspaceId !== ws.workspaceId) {
+  if (!piece || piece.workspaceId !== ws.workspaceId || (ws.projectId && piece.projectId !== ws.projectId)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   return NextResponse.json(piece);
@@ -51,7 +51,7 @@ export async function PUT(
     where: { id },
     include: {},
   });
-  if (!existing || existing.workspaceId !== ws.workspaceId) {
+  if (!existing || existing.workspaceId !== ws.workspaceId || (ws.projectId && existing.projectId !== ws.projectId)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -78,3 +78,26 @@ export async function PUT(
   return NextResponse.json(piece);
 }
 
+// Restrict whole-piece deletion to verified, project-scoped service requests.
+// The portal checks membership, billing and delete permission before signing.
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getServiceSession();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const ws = await getServiceWorkspace();
+  if (!ws?.projectId || ws.scope !== "project" || ws.userId !== session.user.id ||
+      !["owner", "admin"].includes(ws.role)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+  const { id } = await params;
+  if (!id) return NextResponse.json({ error: "invalid_content_id" }, { status: 400 });
+  const { count } = await prisma.contentPiece.deleteMany({
+    where: { id, workspaceId: ws.workspaceId, projectId: ws.projectId },
+  });
+  if (!count) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  return NextResponse.json({ success: true });
+}

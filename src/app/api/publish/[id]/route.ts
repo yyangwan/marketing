@@ -34,7 +34,7 @@ export async function POST(
   });
 
   // Verify workspace ownership
-  if (!piece || piece.workspaceId !== ws.workspaceId) {
+  if (!piece || piece.workspaceId !== ws.workspaceId || (ws.projectId && piece.projectId !== ws.projectId)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -269,7 +269,7 @@ export async function GET(
     },
   });
 
-  if (!pc || pc.contentPiece.workspaceId !== ws.workspaceId) {
+  if (!pc || pc.contentPiece.workspaceId !== ws.workspaceId || (ws.projectId && pc.contentPiece.projectId !== ws.projectId)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 

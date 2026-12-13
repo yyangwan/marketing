@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
 
     const where = {
       workspaceId: ws.workspaceId,
+      ...(ws.projectId ? { projectId: ws.projectId } : {}),
       ...(status ? { status } : {}),
       ...(unscheduled ? { schedules: { none: {} } } : {}),
     };
@@ -38,8 +39,7 @@ export async function GET(req: NextRequest) {
       where,
       include: {
         platformContents: {
-          select: { platform: true },
-          take: 1,
+          select: { id: true, platform: true, status: true },
         },
         ...(!unscheduled
           ? {
@@ -58,6 +58,7 @@ export async function GET(req: NextRequest) {
       title: piece.title,
       type: piece.type,
       platform: piece.platformContents[0]?.platform || "generic",
+      platformContents: piece.platformContents,
       status: piece.status,
       createdAt: piece.createdAt.toISOString(),
     }));
